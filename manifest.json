@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tactics Trainer",
   "version": "1.0",
-  "description": "A lightweight position analyzer and move suggestion tool for strategic board games.",
+  "description": "A lightweight position analyzer and move suggestion tool for strategic Chess games.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -26,8 +26,18 @@
     }
   ],
   "action": {
-    "default_title": "Analyze Position",
-    "default_popup": "popup.html"
+    "default_title": "Tactics Trainer",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/icon.png",
+      "48": "assets/icon.png",
+      "128": "assets/icon.png"
+    }
+  },
+  "icons": {
+    "16": "assets/icon.png",
+    "48": "assets/icon.png",
+    "128": "assets/icon.png"
   },
   "sandbox": {
     "pages": ["sandbox.html"]
