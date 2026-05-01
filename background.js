@@ -54,4 +54,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         
         return true; // Keep channel open
     }
+
+    if (request.action === 'START_ENGINE') {
+        console.log("[UnfairChess Background] Relaying START_ENGINE request to Offscreen...");
+        chrome.runtime.sendMessage({
+            action: 'START_ANALYSIS',
+            fen: request.fen
+        }, (response) => {
+            console.log("[UnfairChess Background] Received Best Move:", response);
+            sendResponse(response);
+        });
+        return true;
+    }
 });

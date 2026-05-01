@@ -1,9 +1,87 @@
+let stockfish = null;
+let stockfishReady = false;
+let lastAbsoluteUrl = null;
+
+// Initialize Stockfish using the Blob bypass technique
+function initStockfish(absoluteUrl, onReadyCallback = null) {
+    lastAbsoluteUrl = absoluteUrl;
+    if (stockfish) return; // Already initialized
+    
+    console.log("[UnfairChess Sandbox] Initializing Stockfish via Blob bypass...");
+    try {
+        // 1. Calculate the absolute URL for the WASM file
+        const wasmUrl = absoluteUrl.replace('.js', '.wasm');
+
+        // 2. The Blob Worker trick: bypasses "null origin" worker restrictions
+        // We inject 'locateFile' so Stockfish knows where to find the .wasm file
+        const blobCode = `
+            var Module = {
+                locateFile: function(path) {
+                    if (path.endsWith('.wasm')) return '${wasmUrl}';
+                    return path;
+                }
+            };
+            importScripts('${absoluteUrl}');
+        `;
+        
+        const blob = new Blob([blobCode], { type: 'application/javascript' });
+        const workerUrl = URL.createObjectURL(blob);
+        
+        stockfish = new Worker(workerUrl);
+        
+        stockfish.onmessage = (event) => {
+            const msg = typeof event === 'string' ? event : event.data;
+            console.log("[UnfairChess Engine RAW]:", msg);
+            
+            if (msg === 'uciok') {
+                console.log("[UnfairChess Stockfish] Engine UCI initialized.");
+                if (onReadyCallback) onReadyCallback();
+            } else if (msg === 'readyok') {
+                stockfishReady = true;
+                console.log("[UnfairChess Stockfish] Engine ready.");
+            } else if (msg.startsWith('bestmove')) {
+                const parts = msg.split(' ');
+                const move = parts[1];
+                console.log(`[UnfairChess Stockfish] Analysis complete. Best move: ${move}`);
+                window.parent.postMessage({
+                    action: 'ENGINE_RESULT',
+                    bestmove: move
+                }, '*');
+            }
+        };
+
+        console.log("[UnfairChess Sandbox] Sending 'uci' and 'isready' to engine...");
+        stockfish.postMessage('uci');
+        stockfish.postMessage('isready');
+    } catch (e) {
+        console.error("[UnfairChess Sandbox] Failed to start Stockfish:", e);
+    }
+}
+
+function analyzeFEN(fen, depth = 15) {
+    console.log("[UnfairChess Stockfish] Recycling worker for fresh analysis...");
+    
+    if (stockfish) {
+        stockfish.terminate();
+        stockfish = null;
+        stockfishReady = false;
+    }
+
+    initStockfish(lastAbsoluteUrl, () => {
+        // Wait a tiny bit for the engine to settle after uciok
+        setTimeout(() => {
+            console.log(`[UnfairChess Stockfish] Analyzing: ${fen}`);
+            stockfish.postMessage(`position fen ${fen}`);
+            stockfish.postMessage(`go depth ${depth}`);
+        }, 100);
+    });
+}
+
 let cvReady = false;
 const pieceNames = ['wk', 'wq', 'wr', 'wb', 'wn', 'wp', 'bk', 'bq', 'br', 'bb', 'bn', 'bp'];
 const templates = {}; // Stores { edge: cv.Mat }
 let templatesLoaded = 0;
 
-// Initialize OpenCV safely via polling
 function checkOpenCvReady() {
     if (typeof cv !== 'undefined' && typeof cv.Mat !== 'undefined') {
         setup();
@@ -49,7 +127,13 @@ window.addEventListener('message', (event) => {
 
     if (event.data.action === 'LOAD_TEMPLATES') {
         const templateData = event.data.templates;
+        const stockfishUrl = event.data.stockfishUrl;
         let loaded = 0;
+        
+        // 1. Initialize Stockfish with the absolute URL provided by the bridge
+        if (stockfishUrl) {
+            initStockfish(stockfishUrl);
+        }
         
         pieceNames.forEach(piece => {
             const img = new Image();
@@ -243,6 +327,11 @@ window.addEventListener('message', (event) => {
         };
         
         processImage();
+    }
+
+    if (event.data.action === 'START_ANALYSIS') {
+        console.log("[UnfairChess Sandbox] Received START_ANALYSIS request.");
+        analyzeFEN(event.data.fen, event.data.depth);
     }
 });
 

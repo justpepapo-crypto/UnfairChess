@@ -150,29 +150,39 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                         turn = 'b';
                     }
                     
+                    // Determine if board is flipped
+                    const boardEl = document.querySelector('chess-board, .board, #board');
+                    const isFlipped = boardEl ? boardEl.classList.contains('flipped') : false;
+                    if (isFlipped) console.log("[UnfairChess] Board is flipped (Black's perspective)");
+
                     // 2. Generate FEN
-                    const fen = generateFen(response.board, turn);
-                    
-                    if (response.diagnostics) {
-                        console.log("[UnfairChess] Full Board Diagnostics:", response.diagnostics);
-                    }
+                    const fen = generateFen(response.board, turn, isFlipped);
                     console.log("%c FEN: " + fen, "color: #43b581; font-weight: bold; font-size: 14px;");
-                    console.table(response.board);
+
+                    // 3. Trigger Stockfish Analysis
+                    if (widget) widget.innerText = 'Stockfish Analyzing...';
+                    chrome.runtime.sendMessage({
+                        action: 'START_ENGINE',
+                        fen: fen
+                    }, (engineResponse) => {
+                        if (engineResponse && engineResponse.bestmove) {
+                            console.log("%c Best Move: " + engineResponse.bestmove, "color: #ff4757; font-weight: bold; font-size: 16px;");
+                            if (widget) widget.innerText = 'Move: ' + engineResponse.bestmove;
+                            
+                            // Highlight the move (Phase 5 placeholder)
+                            // drawArrow(engineResponse.bestmove); 
+                        }
+                    });
                     
-                    if (widget) {
-                        widget.innerText = '✅ FEN Generated!';
-                        // Show FEN in a small alert or copy to clipboard for testing
-                        console.log("%c FEN: " + fen, "color: #43b581; font-weight: bold; font-size: 14px;");
-                    }
                 } else {
                     console.error("[UnfairChess] OpenCV error:", response);
                     if (widget) widget.innerText = '⚠️ Error';
                 }
                 
-                // Reset widget
+                // Reset widget after some time
                 setTimeout(() => {
-                    if (widget) widget.innerText = '♟️ Analyze';
-                }, 3000);
+                    // if (widget) widget.innerText = '♟️ Analyze';
+                }, 5000);
             });
         };
         img.src = rawImageUri;
@@ -180,11 +190,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 });
 
 // --- 4. FEN Generator ---
-function generateFen(board, turn) {
+function generateFen(board, turn, isFlipped) {
     let fen = '';
-    for (let row = 0; row < 8; row++) {
+    const rowOrder = isFlipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const colOrder = isFlipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+
+    for (let i = 0; i < 8; i++) {
+        const row = rowOrder[i];
         let empty = 0;
-        for (let col = 0; col < 8; col++) {
+        for (let j = 0; j < 8; j++) {
+            const col = colOrder[j];
             const piece = board[row][col]; // e.g. 'P', 'k', or ''
             if (piece === '') {
                 empty++;
@@ -197,7 +212,7 @@ function generateFen(board, turn) {
             }
         }
         if (empty > 0) fen += empty;
-        if (row < 7) fen += '/';
+        if (i < 7) fen += '/';
     }
     
     // Format: [Board] [Turn] [Castling] [EnPassant] [Halfmove] [Fullmove]

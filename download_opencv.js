@@ -2,17 +2,24 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
-const targetPath = path.join(__dirname, 'opencv.js');
-const file = fs.createWriteStream(targetPath);
+const files = [
+    { name: 'stockfish.js', url: 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.wasm.js' },
+    { name: 'stockfish.wasm', url: 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.wasm' }
+];
 
-console.log("Downloading OpenCV.js... (This is an 8MB file, it may take 10-20 seconds).");
+files.forEach(f => {
+    const targetPath = path.join(__dirname, f.name);
+    const file = fs.createWriteStream(targetPath);
+    console.log(`Downloading ${f.name}...`);
 
-https.get("https://docs.opencv.org/4.8.0/opencv.js", response => {
-    response.pipe(file);
-    file.on('finish', () => {
-        file.close();
-        console.log("OpenCV.js successfully downloaded to workspace.");
+    https.get(f.url, response => {
+        response.pipe(file);
+        file.on('finish', () => {
+            file.close();
+            console.log(`✅ ${f.name} downloaded.`);
+        });
+    }).on('error', err => {
+        console.error(`❌ Error downloading ${f.name}:`, err.message);
     });
-}).on('error', err => {
-    console.error("Error downloading OpenCV.js:", err.message);
 });
+

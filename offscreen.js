@@ -22,9 +22,10 @@ async function initSandbox() {
     const iframe = document.getElementById('sandbox');
     iframe.contentWindow.postMessage({
         action: 'LOAD_TEMPLATES',
-        templates: templates
+        templates: templates,
+        stockfishUrl: chrome.runtime.getURL('stockfish.js')
     }, '*');
-    console.log("[UnfairChess Offscreen] Sent templates to Sandbox.");
+    console.log("[UnfairChess Offscreen] Sent templates and Stockfish URL to Sandbox.");
 }
 
 // Ensure the sandbox is initialized when the offscreen document is ready
@@ -37,26 +38,36 @@ window.addEventListener('DOMContentLoaded', () => {
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'RUN_CV') {
         const iframe = document.getElementById('sandbox');
-        
-        // Store the sendResponse to call it later when sandbox replies
         messageResolver = sendResponse;
-        
         console.log("[UnfairChess Offscreen] Relaying RUN_CV request to Sandbox...");
-        // Forward the image data to the sandbox iframe via postMessage
         iframe.contentWindow.postMessage({
             action: 'RUN_CV',
             croppedDataUrl: request.croppedDataUrl
         }, '*');
-        
-        return true; // Keep channel open for async reply
+        return true; 
+    }
+
+    if (request.action === 'START_ANALYSIS') {
+        const iframe = document.getElementById('sandbox');
+        // We don't necessarily need a resolver here if it's a one-way trigger,
+        // but we'll use one to send the bestmove back if needed synchronously.
+        messageResolver = sendResponse; 
+        console.log("[UnfairChess Offscreen] Relaying START_ANALYSIS to Sandbox...");
+        iframe.contentWindow.postMessage({
+            action: 'START_ANALYSIS',
+            fen: request.fen,
+            depth: request.depth || 15
+        }, '*');
+        return true;
     }
 });
 
 // 2. Listen for replies from the sandbox iframe
 window.addEventListener('message', (event) => {
-    if (event.data && event.data.action === 'CV_RESULT') {
-        console.log("[UnfairChess Offscreen] Received CV_RESULT from Sandbox. Forwarding to Background...");
-        // Send the result back to background.js
+    if (!event.data) return;
+
+    if (event.data.action === 'CV_RESULT') {
+        console.log("[UnfairChess Offscreen] Received CV_RESULT from Sandbox.");
         if (messageResolver) {
             messageResolver({
                 status: event.data.status,
@@ -65,6 +76,24 @@ window.addEventListener('message', (event) => {
                 diagnostics: event.data.diagnostics
             });
             messageResolver = null;
+        }
+    }
+
+    if (event.data.action === 'ENGINE_RESULT') {
+        console.log("[UnfairChess Offscreen] Received ENGINE_RESULT from Sandbox. Forwarding to Background...");
+        // Since we stored the sendResponse in messageResolver during START_ANALYSIS, use it now.
+        if (messageResolver) {
+            messageResolver({
+                status: 'success',
+                bestmove: event.data.bestmove
+            });
+            messageResolver = null;
+        } else {
+            // If no resolver (async background call), send a direct message back to background.js
+            chrome.runtime.sendMessage({
+                action: 'BEST_MOVE_READY',
+                bestmove: event.data.bestmove
+            });
         }
     }
 });
