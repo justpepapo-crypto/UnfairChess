@@ -1,0 +1,39 @@
+# UnfairChess Implementation Checklist
+
+## Phase 1: Setup & Assets
+- [x] Download reference piece templates (wk, wq, etc.)
+- [x] Create base `manifest.json` (permissions for `activeTab`, `scripting`)
+- [x] Update `manifest.json` with web accessible resources (for piece images and stockfish)
+- [x] Create `popup.html` and `popup.js` (UI for the user to trigger the engine)
+- [x] Set up `background.js` message listeners
+- [x] Set up `content.js` message listeners
+
+## Phase 2: The Vision Engine
+- [x] Include `OpenCV.js` library in the extension
+- [x] Implement `chrome.tabs.captureVisibleTab` in `background.js` to capture the screen
+- [x] Implement DOM element selection (e.g., `<chess-board>`) in `content.js` to get exact coordinates
+- [x] Crop the screenshot down to just the chessboard dimensions
+- [x] Write OpenCV script to slice the cropped board into an 8x8 grid (64 squares)
+- [x] Write `cv.matchTemplate()` logic to compare each square against the 12 piece templates
+- [x] Map the matched pieces into a 2D array representation of the board state
+
+## Phase 3: FEN Generator
+- [ ] Write a JS parser to convert the 2D array (e.g., `[['r','n','b'...], ...]`) into a standard FEN string
+- [ ] Add logic in `content.js` to scrape the DOM for the "active color" (whose turn it is)
+- [ ] Add logic in `content.js` to scrape castling rights / move numbers if possible (optional but recommended)
+- [ ] Combine data to generate a valid, complete FEN string
+
+## Phase 4: Stockfish Engine
+- [ ] Download and include `stockfish.js` in the extension
+- [ ] Set up a Web Worker to load Stockfish without blocking the browser thread
+- [ ] Write the command chain to initialize Stockfish (`uci`, `isready`)
+- [ ] Send the generated FEN to Stockfish (`position fen [FEN_STRING]`)
+- [ ] Tell Stockfish to analyze the position (`go depth 15`)
+- [ ] Add a listener to capture the `bestmove` output
+
+## Phase 5: The UI (Overlay)
+- [ ] Pass the calculated `bestmove` (e.g., `e2e4`) from the background/worker back to `content.js`
+- [ ] Convert the `bestmove` algebraic notation to pixel coordinates on the user's screen
+- [ ] Inject a `<canvas>` or `<svg>` overlay element directly over the chessboard
+- [ ] Draw an arrow or highlight from the start square to the target square
+- [ ] Implement an event listener to clear the arrow once a move is made

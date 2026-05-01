@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "UnfairChess",
+  "version": "1.0",
+  "description": "Chrome extension to analyze chess boards using computer vision and Stockfish.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["CS/content.js"]
+    }
+  ],
+  "action": {
+    "default_title": "Analyze Position",
+    "default_popup": "popup.html"
+  },
+  "sandbox": {
+    "pages": ["sandbox.html"]
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/chessxcom/templates/neo/*.png",
+        "*.js"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
