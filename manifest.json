@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "UnfairChess",
+  "name": "Tactics Trainer",
   "version": "1.0",
-  "description": "Chrome extension to analyze chess boards using computer vision and Stockfish.",
+  "description": "A lightweight position analyzer and move suggestion tool for strategic board games.",
   "permissions": [
     "activeTab",
     "scripting",

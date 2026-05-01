@@ -10,60 +10,67 @@ async function setupOffscreenDocument(path) {
 }
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    // 1. Trigger from Popup
     if (request.action === 'START_ANALYSIS') {
-        // 1. Tell the popup/widget that we started
-        sendResponse({ status: 'started' });
-
-        // 2. Find the active tab
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-            if (!tabs || tabs.length === 0) return;
+            if (!tabs || tabs.length === 0) {
+                sendResponse({ status: 'error', message: 'No active tab' });
+                return;
+            }
             const activeTab = tabs[0];
 
-            // 3. Take a screenshot of the entire visible window
             chrome.tabs.captureVisibleTab(activeTab.windowId, { format: 'png' }, (dataUrl) => {
                 if (chrome.runtime.lastError) {
                     console.error("Screenshot error:", chrome.runtime.lastError);
                     return;
                 }
 
-                // 4. Send the screenshot data to the content script for cropping
                 chrome.tabs.sendMessage(activeTab.id, {
                     action: 'PROCESS_SCREENSHOT',
-                    imageUri: dataUrl
+                    imageUri: dataUrl,
+                    turn: request.turn 
                 });
             });
         });
+        return true;
     }
 
+    // 2. Forward from Content Script
     if (request.action === 'PROCESS_CV') {
-        // 5. Spin up the offscreen document (if not already running)
         setupOffscreenDocument('offscreen.html').then(() => {
-            // 6. Forward the cropped image to offscreen.js for OpenCV processing
             chrome.runtime.sendMessage({
                 action: 'RUN_CV',
                 croppedDataUrl: request.croppedDataUrl
             }, (response) => {
-                if (response && response.board) {
-                    console.log("[UnfairChess Background] Received 2D Board Array!");
-                    console.table(response.board);
-                }
-                // 7. Send the final results back to the content script
                 sendResponse(response);
             });
         });
-        
-        return true; // Keep channel open
+        return true;
     }
 
     if (request.action === 'START_ENGINE') {
-        console.log("[UnfairChess Background] Relaying START_ENGINE request to Offscreen...");
         chrome.runtime.sendMessage({
             action: 'START_ANALYSIS',
             fen: request.fen
         }, (response) => {
-            console.log("[UnfairChess Background] Received Best Move:", response);
+            // Relay the final move to the popup
+            chrome.runtime.sendMessage({
+                action: 'BEST_MOVE_READY',
+                bestmove: response.bestmove
+            });
             sendResponse(response);
         });
         return true;
     }
+
+    // 3. Relay status updates to Popup
+    if (request.action === 'UPDATE_STATUS') {
+        chrome.runtime.sendMessage(request);
+    }
+
+    // 4. Fallback for offscreen direct relay
+    if (request.action === 'BEST_MOVE_READY') {
+        chrome.runtime.sendMessage(request);
+    }
 });
+

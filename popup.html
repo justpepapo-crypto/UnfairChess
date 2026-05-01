@@ -2,71 +2,187 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>UnfairChess</title>
+  <title>Tactics Trainer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      /* Default Light Mode */
+      --bg-dark: #f2f4f7;
+      --bg-card: #ffffff;
+      --accent: #2e7d32;
+      --text-main: #1a1c1e;
+      --text-dim: #6c727a;
+      --border: rgba(0, 0, 0, 0.06);
+      --btn-hover: #f8f9fa;
+      --shadow: rgba(0,0,0,0.06);
+    }
+
+    body:not(.light-mode) {
+      /* Dark Mode overrides */
+      --bg-dark: #0f0f11;
+      --bg-card: #19191b;
+      --accent: #43b581;
+      --text-main: #f0f0f0;
+      --text-dim: #949ba4;
+      --border: rgba(255, 255, 255, 0.05);
+      --btn-hover: #222225;
+      --shadow: rgba(0,0,0,0.4);
+    }
+
     body {
-      width: 250px;
-      font-family: 'Inter', -apple-system, sans-serif;
+      width: 300px;
+      font-family: 'Inter', sans-serif;
       margin: 0;
-      padding: 16px;
-      background-color: #1e1e24;
-      color: #ffffff;
+      padding: 24px;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      overflow: hidden;
+      transition: background-color 0.3s ease;
     }
-    h2 {
-      margin-top: 0;
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .header h1 {
       font-size: 18px;
-      color: #7289da;
-      text-align: center;
-      margin-bottom: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0;
     }
-    .btn {
-      width: 100%;
-      padding: 12px;
-      background-color: #43b581;
-      color: white;
-      border: none;
-      border-radius: 6px;
-      font-size: 14px;
-      font-weight: bold;
+    
+    .instruction {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 24px;
+    }
+
+    .theme-toggle {
       cursor: pointer;
-      transition: background-color 0.2s;
+      font-size: 18px;
+      opacity: 0.7;
+      transition: opacity 0.2s;
     }
-    .btn:hover {
-      background-color: #3ca374;
+    .theme-toggle:hover { opacity: 1; }
+
+    .button-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
     }
-    .btn:active {
-      background-color: #2f805a;
+    .action-btn {
+      padding: 16px 12px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--bg-card);
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 10px var(--shadow);
     }
-    .status {
-      margin-top: 16px;
-      font-size: 12px;
+    .action-btn:hover {
+      background: var(--btn-hover);
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .action-btn span {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+    }
+    .icon-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .white-circle { background: #ffffff; color: #000; border: 1px solid #e0e0e0; }
+    .black-circle { background: #000000; color: #fff; }
+
+    .result-card {
+      background: var(--bg-card);
+      border-radius: 18px;
+      padding: 24px;
+      border: 1px solid var(--border);
       text-align: center;
-      color: #b9bbbe;
+      box-shadow: 0 8px 20px var(--shadow);
     }
-    .settings {
-      margin-top: 20px;
-      border-top: 1px solid #36393f;
-      padding-top: 12px;
-      font-size: 12px;
-      color: #8e9297;
+    .status-text {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
     }
+    .move-info {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      min-height: 48px;
+    }
+    #pieceImg {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      display: none;
+    }
+    #pieceImg.visible { display: block; }
+    
+    #bestMove {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .empty-move { color: var(--border) !important; }
   </style>
 </head>
-<body>
-  <h2>UnfairChess ♟️</h2>
-  
-  <button id="analyzeBtn" class="btn">Analyze Board</button>
-  
-  <div id="status" class="status">Waiting for user...</div>
+<body class="light-mode">
+  <div class="header">
+    <h1 id="appTitle">Tactics Trainer</h1>
+    <div id="themeToggle" class="theme-toggle">☀️</div>
+  </div>
 
-  <div class="settings">
-    <strong>Future Settings:</strong>
-    <ul style="padding-left: 16px; margin-top: 8px; margin-bottom: 0;">
-      <li>Engine Depth</li>
-      <li>Overlay Style</li>
-    </ul>
+  <div class="instruction">
+    Select your side to find the best move.
+  </div>
+  
+  <div class="button-container">
+    <div id="whiteBtn" class="action-btn">
+      <div class="icon-circle white-circle">W</div>
+      <span>White Side</span>
+    </div>
+    <div id="blackBtn" class="action-btn">
+      <div class="icon-circle black-circle">B</div>
+      <span>Black Side</span>
+    </div>
+  </div>
+  
+  <div class="result-card">
+    <div id="status" class="status-text">Ready</div>
+    <div class="move-info">
+      <img id="pieceImg" src="" alt="">
+      <div id="bestMove" class="empty-move">----</div>
+    </div>
   </div>
 
   <script src="popup.js"></script>
 </body>
 </html>
+
+
+
+
+
