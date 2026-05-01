@@ -61,6 +61,7 @@ window.addEventListener('message', (event) => {
             messageResolver({
                 status: event.data.status,
                 board: event.data.board,
+                fen: event.data.fen,
                 diagnostics: event.data.diagnostics
             });
             messageResolver = null;
